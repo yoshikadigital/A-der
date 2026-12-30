@@ -77,7 +77,7 @@ export function HeroCover({
           <div className="hero-exit-band" />
         </div>
 
-        {/* Interactive hotspots aligned with artwork controls */}
+        {/* Interactive hotspots aligned with desktop artwork controls */}
         <button
           type="button"
           className="hero-hotspot-menu"
@@ -97,45 +97,87 @@ export function HeroCover({
           aria-label="View the lantern, click to begin scrolling to paints"
         />
 
-        {/* Minimal archival pigment switcher synced with the studio below */}
-        <div className="hero-pigment-bar" role="region" aria-label="Active hero paint shade">
+        {/* Portrait-only editorial header & display title (hidden on desktop) */}
+        <div className="hero-portrait-top">
           <button
             type="button"
-            className="hero-pigment-step"
-            onClick={onPrevFlavour}
-            aria-label="Previous paint colour"
+            className="hero-portrait-menu"
+            onClick={onOpenMenu}
+            aria-label="Open menu"
           >
-            &lsaquo;
-          </button>
-
-          <button
-            type="button"
-            className="hero-pigment-readout"
-            onClick={onScrollToPaints}
-            aria-label={`${flavour.name} ${flavour.pigmentCode}. Click to jump to paints.`}
-          >
-            <span
-              className="hero-pigment-swatch"
-              style={{
-                background: `linear-gradient(135deg, ${flavour.tubeAccentHex}, ${flavour.tubeBodyHex}, ${flavour.tubeDarkHex})`,
-              }}
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
               aria-hidden="true"
-            />
-            <span className="hero-pigment-name">{flavour.name}</span>
-            <span className="hero-pigment-code tabular-nums">
-              {flavour.pigmentCode} · {String(activeIndex + 1).padStart(2, '0')}/
-              {String(totalFlavours).padStart(2, '0')}
-            </span>
+            >
+              <line x1="4" y1="7" x2="20" y2="7" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="17" x2="20" y2="17" />
+            </svg>
           </button>
+          <span className="hero-portrait-caption">The House That Waits</span>
+        </div>
 
+        <div className="hero-portrait-title" aria-hidden="true">
+          A!der
+        </div>
+
+        {/* Minimal archival pigment switcher synced with the studio below */}
+        <div className="hero-portrait-footer">
           <button
             type="button"
-            className="hero-pigment-step"
-            onClick={onNextFlavour}
-            aria-label="Next paint colour"
+            className="hero-portrait-scroll-btn"
+            onClick={onScrollToPaints}
+            aria-label="Scroll to paints"
           >
-            &rsaquo;
+            <span>Scroll to paints</span>
+            <span aria-hidden="true">&darr;</span>
           </button>
+
+          <div className="hero-pigment-bar" role="region" aria-label="Active hero paint shade">
+            <button
+              type="button"
+              className="hero-pigment-step"
+              onClick={onPrevFlavour}
+              aria-label="Previous paint colour"
+            >
+              &lsaquo;
+            </button>
+
+            <button
+              type="button"
+              className="hero-pigment-readout"
+              onClick={onScrollToPaints}
+              aria-label={`${flavour.name} ${flavour.pigmentCode}. Click to jump to paints.`}
+            >
+              <span
+                className="hero-pigment-swatch"
+                style={{
+                  background: `linear-gradient(135deg, ${flavour.tubeAccentHex}, ${flavour.tubeBodyHex}, ${flavour.tubeDarkHex})`,
+                }}
+                aria-hidden="true"
+              />
+              <span className="hero-pigment-name">{flavour.name}</span>
+              <span className="hero-pigment-code tabular-nums">
+                {flavour.pigmentCode} · {String(activeIndex + 1).padStart(2, '0')}/
+                {String(totalFlavours).padStart(2, '0')}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="hero-pigment-step"
+              onClick={onNextFlavour}
+              aria-label="Next paint colour"
+            >
+              &rsaquo;
+            </button>
+          </div>
         </div>
       </div>
     </section>

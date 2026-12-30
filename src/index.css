@@ -1009,7 +1009,7 @@ dialog.studio-drawer::backdrop {
   .shop-shell {
     height: auto;
     min-height: 100svh;
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     overflow: visible;
   }
 
@@ -1060,12 +1060,15 @@ dialog.studio-drawer::backdrop {
 
   .hero-workspace {
     flex-direction: column;
-    padding: 4px 16px 10px;
-    gap: 8px;
+    justify-content: space-between;
+    padding: 8px 16px 10px;
+    gap: 12px;
   }
 
   .hero-canvas {
-    min-height: 300px;
+    flex: 1;
+    min-height: 360px;
+    justify-content: center;
   }
 
   .hero-eyebrow {
@@ -1079,11 +1082,11 @@ dialog.studio-drawer::backdrop {
   }
 
   .painted-title-svg {
-    max-height: 38svh;
+    max-height: 44svh;
   }
 
   .burst-stage {
-    width: min(74vw, 330px);
+    width: min(82vw, 370px);
   }
 
   .best-seal {
@@ -1406,35 +1409,161 @@ dialog.studio-drawer::backdrop {
   opacity: 0.68;
 }
 
+/* Portrait-only hero chrome (hidden on desktop) */
+.hero-portrait-top,
+.hero-portrait-title,
+.hero-portrait-scroll-btn {
+  display: none;
+}
+
+.hero-portrait-footer {
+  display: contents;
+}
+
 @media (max-width: 960px), (orientation: portrait) {
   .hero-cover {
-    position: relative;
-    z-index: 12;
-    height: auto;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: 100svh;
+    min-height: 540px;
   }
 
   .hero-cover-frame {
-    height: auto;
+    height: 100%;
+    transform-origin: 50% 44%;
+    transform: translate3d(0, calc(var(--hero-exit, 0) * -22px), 0)
+      scale(calc(1 - var(--hero-exit, 0) * 0.05));
+    opacity: calc(1 - var(--hero-exit, 0) * 0.85);
     filter: none;
-    transform: none;
-    opacity: 1;
   }
 
   .hero-cover-img {
-    height: auto;
-    aspect-ratio: 16 / 9;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
     object-fit: cover;
+    object-position: 49% 50%;
   }
 
   .hero-tint-paper,
   .hero-tint-pigment,
   .hero-tint-lantern,
   .hero-exit-veil {
-    bottom: 52px;
+    bottom: 0;
+  }
+
+  /* On portrait screens the zoomed artwork column spans full width */
+  .hero-tint-pigment {
+    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, #000 100%);
+    mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, #000 100%);
+  }
+
+  .hero-tint-lantern {
+    opacity: 0.62;
   }
 
   .hero-exit-veil {
-    height: 22%;
+    height: 34%;
+  }
+
+  .hero-exit-band {
+    left: 0;
+    width: 100%;
+  }
+
+  .hero-hotspot-menu,
+  .hero-hotspot-scroll,
+  .hero-hotspot-begin {
+    display: none;
+  }
+
+  .hero-portrait-top {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top));
+    left: 16px;
+    right: 16px;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .hero-portrait-menu {
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(35, 31, 26, 0.55);
+    background: rgba(242, 234, 218, 0.78);
+    backdrop-filter: blur(8px);
+    color: #1e1a16;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hero-portrait-caption {
+    font-family: "Space Mono", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #1e1a16;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(242, 234, 218, 0.68);
+    backdrop-filter: blur(6px);
+  }
+
+  .hero-portrait-title {
+    position: absolute;
+    top: calc(max(14px, env(safe-area-inset-top)) + 44px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: block;
+    font-family: "Fraunces", Georgia, serif;
+    font-weight: 900;
+    font-size: clamp(50px, 14.5vw, 76px);
+    line-height: 0.9;
+    letter-spacing: -0.045em;
+    color: #181410;
+    text-shadow: 0 2px 24px rgba(247, 241, 227, 0.58);
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .hero-portrait-footer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 0 16px;
+  }
+
+  .hero-portrait-scroll-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(35, 31, 26, 0.35);
+    background: rgba(242, 234, 218, 0.84);
+    backdrop-filter: blur(8px);
+    color: #1e1a16;
+    font-family: "Space Mono", monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
 
   .hero-pigment-bar {
@@ -1442,13 +1571,16 @@ dialog.studio-drawer::backdrop {
     top: auto;
     left: auto;
     transform: none;
-    width: 100%;
-    height: 52px;
+    width: auto;
+    max-width: calc(100vw - 32px);
+    height: 46px;
     justify-content: center;
-    gap: 10px;
-    padding: 0 12px;
-    background: color-mix(in srgb, var(--paper) 82%, var(--bg));
-    border-bottom: 1px solid rgba(35, 31, 26, 0.14);
+    gap: 6px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(35, 31, 26, 0.22);
+    background: rgba(242, 234, 218, 0.86);
+    backdrop-filter: blur(8px);
     z-index: 6;
   }
 
@@ -1462,24 +1594,19 @@ dialog.studio-drawer::backdrop {
     min-height: 40px;
   }
 
-  .hero-hotspot-menu,
-  .hero-hotspot-scroll,
-  .hero-hotspot-begin {
-    min-width: 48px;
-    min-height: 44px;
-  }
-
-  .hero-hotspot-scroll {
-    bottom: calc(52px + 8%);
-  }
-
-  .hero-hotspot-begin {
-    bottom: calc(52px + 2%);
-  }
-
   .shop-shell-feather {
-    top: 0;
-    height: 12svh;
+    top: -22svh;
+    height: 34svh;
+  }
+
+  .shop-shell-feather-band {
+    left: 0;
+    width: 100%;
+  }
+
+  .shop-shell::before {
+    left: 6%;
+    width: 88%;
   }
 
   .hero-pigment-code {
