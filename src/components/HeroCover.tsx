@@ -108,7 +108,7 @@ export function HeroCover({
           aria-label="View the lantern, click to begin scrolling to paints"
         />
 
-        {/* Portrait-only editorial header & display title (hidden on desktop) */}
+        {/* Portrait-only editorial header (hidden on desktop) */}
         <div className="hero-portrait-top">
           <button
             type="button"
@@ -132,10 +132,6 @@ export function HeroCover({
             </svg>
           </button>
           <span className="hero-portrait-caption">The House That Waits</span>
-        </div>
-
-        <div className="hero-portrait-title" aria-hidden="true">
-          A!der
         </div>
 
         {/* Minimal archival pigment switcher synced with the studio below */}
