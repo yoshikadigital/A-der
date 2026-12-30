@@ -10,9 +10,11 @@ interface HeroCoverProps {
   onNextFlavour: () => void;
   onScrollToPaints: () => void;
   onOpenMenu: () => void;
+  onOpenPortraitShades: () => void;
 }
 
-const HERO_ARTWORK_URL = '/assets/aistudio/image_b3549a14.png';
+const HERO_LANDSCAPE_URL = '/assets/aistudio/image_b3549a14.png';
+const HERO_PORTRAIT_URL = '/assets/aistudio/image_cc3f6b80.png';
 
 export function HeroCover({
   sectionRef,
@@ -23,6 +25,7 @@ export function HeroCover({
   onNextFlavour,
   onScrollToPaints,
   onOpenMenu,
+  onOpenPortraitShades,
 }: HeroCoverProps) {
   const isOriginalTeal = flavour.id === 9;
 
@@ -34,9 +37,17 @@ export function HeroCover({
     >
       <div className="hero-cover-frame">
         <img
-          src={HERO_ARTWORK_URL}
+          src={HERO_LANDSCAPE_URL}
           alt={`A!der — The House That Waits illustrated studio scene tinted in ${flavour.name}`}
-          className="hero-cover-img"
+          className="hero-cover-img hero-cover-landscape"
+          referrerPolicy="no-referrer"
+          decoding="async"
+          fetchPriority="high"
+        />
+        <img
+          src={HERO_PORTRAIT_URL}
+          alt={`A!der — The House That Waits illustrated studio scene tinted in ${flavour.name}`}
+          className="hero-cover-img hero-cover-portrait"
           referrerPolicy="no-referrer"
           decoding="async"
           fetchPriority="high"
@@ -152,8 +163,8 @@ export function HeroCover({
             <button
               type="button"
               className="hero-pigment-readout"
-              onClick={onScrollToPaints}
-              aria-label={`${flavour.name} ${flavour.pigmentCode}. Click to jump to paints.`}
+              onClick={onOpenPortraitShades}
+              aria-label={`${flavour.name} ${flavour.pigmentCode}. Click to pick paint shade in portrait.`}
             >
               <span
                 className="hero-pigment-swatch"

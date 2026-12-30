@@ -1614,6 +1614,19 @@ dialog.studio-drawer::backdrop {
   }
 }
 
+.hero-cover-portrait {
+  display: none;
+}
+
+@media (max-width: 960px), (orientation: portrait) {
+  .hero-cover-landscape {
+    display: none;
+  }
+  .hero-cover-portrait {
+    display: block;
+  }
+}
+
 
 
 @media (prefers-reduced-motion: reduce) {

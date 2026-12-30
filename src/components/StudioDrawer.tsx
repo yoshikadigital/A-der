@@ -30,7 +30,8 @@ export type DrawerSheet =
   | { id: 'sold-out'; flavourId: number }
   | { id: 'delivery'; fromNav?: boolean }
   | { id: 'review' }
-  | { id: 'complete'; savedOrderNumber?: string };
+  | { id: 'complete'; savedOrderNumber?: string }
+  | { id: 'portrait-shades' };
 
 interface StudioDrawerProps {
   open: boolean;
@@ -93,6 +94,8 @@ function getSheetMeta(sheet: DrawerSheet | null): { title: string; step?: string
       return { title: 'Review & save', step: '03 / 03' };
     case 'complete':
       return { title: 'Order saved' };
+    case 'portrait-shades':
+      return { title: 'Select shade' };
   }
 }
 
@@ -625,6 +628,48 @@ export function StudioDrawer(props: StudioDrawerProps) {
                         </span>
                       )}
                     </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {sheet?.id === 'portrait-shades' && (
+          <div className="space-y-4">
+            <p className="text-sm font-medium text-[#3a1e1e]/80">
+              Select a pigment shade for the portrait hero:
+            </p>
+            <div className="divide-y divide-[#3a1e1e]/12">
+              {PAINT_FLAVOURS.map((f) => {
+                const isCurrent = f.id === activeFlavourId;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectFlavourAndClose(f.id);
+                      onClose();
+                    }}
+                    className="flex w-full items-center gap-3.5 py-3 text-left transition-opacity hover:opacity-85"
+                  >
+                    <div className="h-14 w-7 shrink-0">
+                      <PaintTube flavour={f} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm">{f.name}</span>
+                        <span className="font-mono-code text-[10px] font-bold text-[#3a1e1e]/55">
+                          {f.pigmentCode}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[#3a1e1e]/70">{f.finish} · {formatGBP(f.pricePence)}</div>
+                    </div>
+                    {isCurrent && (
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#3a1e1e] text-[#fff8f3]">
+                        <Icon name="check" className="h-3.5 w-3.5" />
+                      </span>
+                    )}
                   </button>
                 );
               })}

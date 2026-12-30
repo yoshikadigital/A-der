@@ -590,6 +590,7 @@ export default function App() {
           onNextFlavour={() => selectFlavour(activeIndex + 1, 1)}
           onScrollToPaints={scrollToPaints}
           onOpenMenu={() => openDrawer({ id: 'menu' })}
+          onOpenPortraitShades={() => openDrawer({ id: 'portrait-shades' })}
         />
 
         {/* Open Studio Paint Menu (Seamless Feathered Blend Over Hero) */}
