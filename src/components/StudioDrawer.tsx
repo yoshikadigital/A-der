@@ -334,7 +334,7 @@ export function StudioDrawer(props: StudioDrawerProps) {
     >
       {/* Header */}
       {sheet && (
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#3a1e1e]/12 px-6 py-4">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#3a1e1e]/12 px-4 sm:px-6 pb-3.5 pt-[max(14px,env(safe-area-inset-top))]">
         <div className="flex min-w-0 items-center gap-3">
           {canGoBack && (
             <button
@@ -372,7 +372,7 @@ export function StudioDrawer(props: StudioDrawerProps) {
       )}
 
       {/* Scrolling Pane */}
-      <div ref={paneRef} className="flex-1 overflow-y-auto px-6 py-5">
+      <div ref={paneRef} className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5 [-webkit-overflow-scrolling:touch]">
         {sheet?.id === 'menu' && (
           <div className="flex flex-col divide-y divide-[#3a1e1e]/12">
             {[
@@ -1200,7 +1200,7 @@ export function StudioDrawer(props: StudioDrawerProps) {
 
       {/* Footer */}
       {sheet && (
-        <div className="shrink-0 border-t border-[#3a1e1e]/12 px-6 py-4">
+        <div className="shrink-0 border-t border-[#3a1e1e]/12 px-4 sm:px-6 pt-4 pb-[max(16px,env(safe-area-inset-bottom))]">
           {sheet.id === 'story' && (
             <button
               type="button"

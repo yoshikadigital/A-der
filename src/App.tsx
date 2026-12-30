@@ -113,8 +113,28 @@ export default function App() {
       }
 
       const vh = Math.max(1, window.innerHeight);
+      const isCompact = window.innerWidth <= 960 || window.innerHeight > window.innerWidth;
       const heroHeight = Math.max(1, heroEl.getBoundingClientRect().height);
       const menuTop = menuEl.getBoundingClientRect().top;
+
+      if (isCompact) {
+        // On portrait/phones the hero sits cleanly above the paints desk; keep the stage crisp and legible
+        const exitT = Math.min(1, Math.max(0, window.scrollY / Math.max(1, heroHeight * 1.1)));
+        const rawEnter = (vh - menuTop) / Math.max(1, vh * 0.42);
+        const enterT = Math.min(1, Math.max(0.55, rawEnter));
+        const smoothEnter = enterT * enterT * (3 - 2 * enterT);
+
+        heroEl.style.setProperty('--hero-exit', exitT.toFixed(4));
+        menuEl.style.setProperty('--stage-enter', smoothEnter.toFixed(4));
+
+        if (menuTop < vh * 0.48 && window.scrollY > 36 && !arrivalSplashedRef.current) {
+          arrivalSplashedRef.current = true;
+          setPulseNonce((n) => n + 1);
+        } else if (window.scrollY <= 12) {
+          arrivalSplashedRef.current = false;
+        }
+        return;
+      }
 
       // 0 at top of hero, 1 once hero finishes receding behind the paint desk
       const exitT = Math.min(1, Math.max(0, window.scrollY / Math.max(1, heroHeight * 0.96)));
