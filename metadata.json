@@ -1,0 +1,6 @@
+{
+  "name": "Alder & Pigment",
+  "description": "An interactive 3D studio paint website template where scrolling zooms smoothly out from the Adventure painting to reveal the entire wooden painting workbench with clickable art supplies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

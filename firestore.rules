@@ -1,0 +1,167 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Reusable Hardened Helpers ──────────────────────────────────
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'lastLoginAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'lastLoginAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.lastLoginAt is timestamp;
+    }
+
+    function isValidOrder(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'orderNumber',
+          'boxSize',
+          'items',
+          'subtotalPence',
+          'deliveryPence',
+          'totalPence',
+          'recipientName',
+          'recipientAddress',
+          'deliveryDateLabel',
+          'deliveryWindowLabel',
+          'giftNote',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'orderNumber',
+          'boxSize',
+          'items',
+          'subtotalPence',
+          'deliveryPence',
+          'totalPence',
+          'recipientName',
+          'recipientAddress',
+          'deliveryDateLabel',
+          'deliveryWindowLabel',
+          'giftNote',
+          'status',
+          'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.orderNumber is string
+        && data.orderNumber.size() >= 4
+        && data.orderNumber.size() <= 32
+        && data.boxSize is int
+        && (data.boxSize == 6 || data.boxSize == 12 || data.boxSize == 18)
+        && data.items is list
+        && data.items.size() > 0
+        && data.items.size() <= 18
+        && data.items[0] is map
+        && data.subtotalPence is int
+        && data.subtotalPence >= 0
+        && data.subtotalPence <= 500000
+        && data.deliveryPence is int
+        && data.deliveryPence >= 0
+        && data.deliveryPence <= 50000
+        && data.totalPence is int
+        && data.totalPence == data.subtotalPence + data.deliveryPence
+        && data.recipientName is string
+        && data.recipientName.size() >= 1
+        && data.recipientName.size() <= 120
+        && data.recipientAddress is string
+        && data.recipientAddress.size() >= 1
+        && data.recipientAddress.size() <= 260
+        && data.deliveryDateLabel is string
+        && data.deliveryDateLabel.size() >= 1
+        && data.deliveryDateLabel.size() <= 80
+        && data.deliveryWindowLabel is string
+        && data.deliveryWindowLabel.size() >= 1
+        && data.deliveryWindowLabel.size() <= 80
+        && data.giftNote is string
+        && data.giftNote.size() <= 120
+        && data.status is string
+        && (data.status == 'saved' || data.status == 'preparing' || data.status == 'dispatched')
+        && data.createdAt is timestamp;
+    }
+
+    // ── Private Customer Profiles ──────────────────────────────────
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().lastLoginAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().lastLoginAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'lastLoginAt']);
+
+      allow delete: if false;
+
+      // ── Saved Order History Subcollection ────────────────────────
+      match /orders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(orderId);
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid
+          && request.query.limit <= 50;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(orderId)
+          && isOwner(userId)
+          && isValidOrder(incoming(), userId)
+          && incoming().status == 'saved'
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(orderId);
+      }
+    }
+  }
+}

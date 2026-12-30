@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated customer profile stored privately under their UID so returning users are remembered.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Customer display name from Google account.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Customer email address (private PII, owner-only read).",
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional profile photo URL.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account record was created."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest sign-in."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "lastLoginAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Saved studio paint box order belonging strictly to a single customer account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the customer who placed the order.",
+          "maxLength": 128
+        },
+        "orderNumber": {
+          "type": "string",
+          "description": "Short human-readable studio reference code (e.g., ALD-4821).",
+          "maxLength": 32
+        },
+        "boxSize": {
+          "type": "integer",
+          "description": "Selected studio carton capacity (6, 12, or 18)."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list (max 18) of packed paint tube line items."
+        },
+        "subtotalPence": {
+          "type": "integer",
+          "description": "Paint tubes subtotal in GBP pence."
+        },
+        "deliveryPence": {
+          "type": "integer",
+          "description": "Delivery fee in GBP pence."
+        },
+        "totalPence": {
+          "type": "integer",
+          "description": "Combined order total in GBP pence."
+        },
+        "recipientName": {
+          "type": "string",
+          "description": "Chosen recipient name.",
+          "maxLength": 120
+        },
+        "recipientAddress": {
+          "type": "string",
+          "description": "Chosen recipient delivery address.",
+          "maxLength": 260
+        },
+        "deliveryDateLabel": {
+          "type": "string",
+          "description": "Selected delivery date display label.",
+          "maxLength": 80
+        },
+        "deliveryWindowLabel": {
+          "type": "string",
+          "description": "Selected delivery window label and hours.",
+          "maxLength": 80
+        },
+        "giftNote": {
+          "type": "string",
+          "description": "Optional handwritten message included on the single universal studio gift note.",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["saved", "preparing", "dispatched"],
+          "description": "Lifecycle status of the saved order."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order was saved."
+        }
+      },
+      "required": [
+        "ownerId",
+        "orderNumber",
+        "boxSize",
+        "items",
+        "subtotalPence",
+        "deliveryPence",
+        "totalPence",
+        "recipientName",
+        "recipientAddress",
+        "deliveryDateLabel",
+        "deliveryWindowLabel",
+        "giftNote",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile document readable and writable only by the owner."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Subcollection storing a customer's saved paint box orders."
+    }
+  }
+}
