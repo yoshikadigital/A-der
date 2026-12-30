@@ -72,8 +72,10 @@ export function HeroCover({
           }}
         />
 
-        {/* Layer 4: Smooth horizon wash bridging the hero seam into the studio splatter stage */}
-        <div className="hero-exit-veil" aria-hidden="true" />
+        {/* Layer 4: Continuous bottom parchment & central pigment band fade into the paint desk */}
+        <div className="hero-exit-veil" aria-hidden="true">
+          <div className="hero-exit-band" />
+        </div>
 
         {/* Interactive hotspots aligned with artwork controls */}
         <button

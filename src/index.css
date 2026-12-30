@@ -82,16 +82,82 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ── Seamless Hero → Paints Continuous Scroll Flow ── */
+.studio-scroll-flow {
+  position: relative;
+  width: 100%;
+  overflow-x: clip;
+  background-color: color-mix(in srgb, var(--paper) 64%, var(--bg));
+  transition: background-color 0.55s var(--ease);
+}
+
 /* ── Open Studio Shop Shell (Shared Archival Parchment + Center Pigment Wash) ── */
 .shop-shell {
   --stage-enter: 1;
   position: relative;
+  z-index: 10;
   width: 100%;
   height: 100svh;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  overflow: hidden;
+  overflow: visible;
   touch-action: pan-y;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--paper) 64%, var(--bg)) 14%,
+    color-mix(in srgb, var(--paper) 64%, var(--bg)) 100%
+  );
+  transition: background 0.55s var(--ease);
+}
+
+/* Soft upward feathered mist bridging the receding Hero directly into the paint desk */
+.shop-shell-feather {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -28svh;
+  height: 44svh;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--paper) 34%, transparent) 38%,
+    color-mix(in srgb, var(--paper) 64%, var(--bg)) 72%,
+    color-mix(in srgb, var(--paper) 64%, var(--bg)) 100%
+  );
+  transition: background 0.55s var(--ease);
+}
+
+.shop-shell-feather-band {
+  position: absolute;
+  top: 12%;
+  bottom: 0;
+  left: 30%;
+  width: 35%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--bg) 52%, var(--pigment) 14%) 65%,
+    color-mix(in srgb, var(--bg) 68%, var(--pigment) 16%) 100%
+  );
+  opacity: 0.58;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.85) 12%,
+    rgba(0, 0, 0, 0.85) 88%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.85) 12%,
+    rgba(0, 0, 0, 0.85) 88%,
+    transparent 100%
+  );
+  transition: background 0.65s var(--ease);
 }
 
 .shop-shell::before {
@@ -113,30 +179,18 @@
   -webkit-mask-image: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(0, 0, 0, 0.85) 10%,
-    rgba(0, 0, 0, 0.85) 90%,
+    rgba(0, 0, 0, 0.85) 12%,
+    rgba(0, 0, 0, 0.85) 88%,
     transparent 100%
   );
   mask-image: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(0, 0, 0, 0.85) 10%,
-    rgba(0, 0, 0, 0.85) 90%,
+    rgba(0, 0, 0, 0.85) 12%,
+    rgba(0, 0, 0, 0.85) 88%,
     transparent 100%
   );
   transition: background 0.65s var(--ease);
-}
-
-.shop-shell::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: rgba(35, 31, 26, 0.1);
-  z-index: 10;
-  pointer-events: none;
 }
 
 /* Three-Zone Header */
@@ -396,9 +450,9 @@
 
 .burst-splash-canvas {
   position: absolute;
-  inset: -16%;
-  width: 132%;
-  height: 132%;
+  inset: -26%;
+  width: 152%;
+  height: 152%;
   z-index: 3;
   pointer-events: none;
   display: block;
@@ -1039,15 +1093,16 @@ dialog.studio-drawer::backdrop {
   }
 }
 
-/* ── Illustrated Studio Hero ────────────────────────────────────────── */
+/* ── Illustrated Studio Hero (Sticky Receding Cross-Dissolve) ───────── */
 .hero-cover {
   --hero-exit: 0;
-  position: relative;
+  position: sticky;
+  top: 0;
   width: 100%;
   height: 100svh;
   background-color: color-mix(in srgb, var(--paper) 64%, var(--bg));
   overflow: hidden;
-  z-index: 30;
+  z-index: 1;
   transition: background-color 0.55s var(--ease);
 }
 
@@ -1055,11 +1110,12 @@ dialog.studio-drawer::backdrop {
   position: relative;
   width: 100%;
   height: 100%;
-  transform-origin: 50% 44%;
-  transform: translate3d(0, calc(var(--hero-exit, 0) * 44px), 0)
-    scale(calc(1 - var(--hero-exit, 0) * 0.045));
-  opacity: calc(1 - var(--hero-exit, 0) * 0.34);
-  will-change: transform, opacity;
+  transform-origin: 50% 42%;
+  transform: translate3d(0, calc(var(--hero-exit, 0) * -28px), 0)
+    scale(calc(1 - var(--hero-exit, 0) * 0.065));
+  opacity: calc(1 - var(--hero-exit, 0) * 0.88);
+  filter: blur(calc(var(--hero-exit, 0) * 5px));
+  will-change: transform, opacity, filter;
 }
 
 .hero-cover-img {
@@ -1108,14 +1164,46 @@ dialog.studio-drawer::backdrop {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 22%;
+  height: 30%;
   pointer-events: none;
   background: linear-gradient(
     180deg,
     transparent 0%,
+    color-mix(in srgb, var(--paper) 42%, transparent) 46%,
     color-mix(in srgb, var(--paper) 64%, var(--bg)) 100%
   );
-  opacity: calc(0.18 + var(--hero-exit, 0) * 0.82);
+  opacity: calc(0.28 + var(--hero-exit, 0) * 0.72);
+  transition: background 0.55s var(--ease);
+}
+
+.hero-exit-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 30%;
+  width: 35%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--bg) 56%, var(--pigment) 14%) 72%,
+    color-mix(in srgb, var(--bg) 68%, var(--pigment) 16%) 100%
+  );
+  opacity: calc(0.32 + var(--hero-exit, 0) * 0.4);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.85) 12%,
+    rgba(0, 0, 0, 0.85) 88%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.85) 12%,
+    rgba(0, 0, 0, 0.85) 88%,
+    transparent 100%
+  );
+  transition: background 0.65s var(--ease);
 }
 
 .hero-hotspot-menu,
@@ -1225,17 +1313,26 @@ dialog.studio-drawer::backdrop {
 
 @media (max-width: 960px), (orientation: portrait) {
   .hero-cover {
+    position: relative;
     height: auto;
   }
 
   .hero-cover-frame {
     height: auto;
+    filter: none;
+    transform: none;
+    opacity: 1;
   }
 
   .hero-cover-img {
     height: auto;
     aspect-ratio: 16 / 9;
     object-fit: cover;
+  }
+
+  .shop-shell-feather {
+    top: -10svh;
+    height: 18svh;
   }
 
   .hero-pigment-code {
@@ -1246,6 +1343,10 @@ dialog.studio-drawer::backdrop {
 
 
 @media (prefers-reduced-motion: reduce) {
+  .hero-cover {
+    position: relative;
+  }
+
   .hero-cover-frame,
   .hero-header,
   .hero-composition,
@@ -1253,6 +1354,7 @@ dialog.studio-drawer::backdrop {
   .bottom-studio-dock {
     transform: none !important;
     opacity: 1 !important;
+    filter: none !important;
   }
 
   *,

@@ -24,10 +24,25 @@ interface SplashDroplet {
   vy: number;
   radius: number;
   color: string;
+  highlightColor: string;
   age: number;
   life: number;
   stretch: number;
   tailWeight: number;
+  gravity: number;
+  dragRate: number;
+  kind: 'blob' | 'fleck';
+  stickAge: number | null;
+}
+
+interface ImpactCrown {
+  age: number;
+  life: number;
+  maxRadius: number;
+  colorPrimary: string;
+  colorHighlight: string;
+  seed: number;
+  lobes: number[];
 }
 
 function parseSplatterFilter(filterStr: string): ParsedFilter {
@@ -57,9 +72,9 @@ const smoothstep = (edge0: number, edge1: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// Snappy elastic splash curve: shoots quickly to ~1.10 overshoot, settles smoothly to 1.0
+// Snappy acrylic slam curve: shoots quickly to ~1.09 overshoot, settles crisply onto paper
 function splashOvershoot(t: number): number {
-  const c1 = 1.95;
+  const c1 = 1.85;
   const c3 = c1 + 1;
   const u = clamp01(t) - 1;
   return 1 + c3 * u * u * u + c1 * u * u;
@@ -87,6 +102,9 @@ uniform vec2 uFlip;
 uniform float uAmount;
 uniform float uRadialBurst;
 uniform float uOpacity;
+uniform float uReveal;
+uniform float uRevealMode;
+uniform float uSeed;
 uniform float uHueRad;
 uniform float uSat;
 uniform float uBright;
@@ -100,15 +118,15 @@ vec3 adjustHue(vec3 col, float angle) {
 
 void main() {
   float ripple = texture(uField, vec2(vUv.x, 1.0 - vUv.y)).r;
-  float ang = ripple * 6.2831853;
+  float angField = ripple * 6.2831853;
   vec2 px = vUv * uSize;
   vec2 toCenter = px - uSize * 0.5;
   float distNorm = length(toCenter) / max(min(uSize.x, uSize.y) * 0.5, 1.0);
   vec2 radialDir = length(toCenter) > 0.001 ? normalize(toCenter) : vec2(0.0);
 
-  // Combine polar liquid displacement + directional splash burst
-  vec2 dispPx = px + vec2(sin(ang), cos(ang)) * ripple * uAmount
-    - radialDir * (uRadialBurst * smoothstep(0.05, 0.95, distNorm));
+  // Combine polar liquid displacement + directional splash burst fling
+  vec2 dispPx = px + vec2(sin(angField), cos(angField)) * ripple * uAmount
+    - radialDir * (uRadialBurst * smoothstep(0.04, 0.96, distNorm));
 
   float minDim = min(uSize.x, uSize.y);
   vec2 rel = (dispPx - uSize * 0.5) / max(minDim * uScale, 1.0);
@@ -122,6 +140,34 @@ void main() {
   if (texUv.x < 0.01 || texUv.x > 0.99 || texUv.y < 0.01 || texUv.y > 0.99) {
     oColor = vec4(0.0);
     return;
+  }
+
+  // Organic multi-lobe splatter eruption mask (0 = normal static, 1 = expanding incoming, -1 = outgoing washed out)
+  float revealAlpha = 1.0;
+  float rimSheen = 0.0;
+  if (abs(uRevealMode) > 0.5) {
+    float r = length(rel);
+    float a = atan(rel.y, rel.x);
+    float lobes = 0.145 * sin(a * 5.0 + uSeed)
+                + 0.095 * sin(a * 9.0 - uSeed * 1.37)
+                + 0.055 * sin(a * 16.0 + uSeed * 2.13)
+                + 0.032 * sin(a * 23.0 - uSeed * 0.7);
+    if (uRevealMode > 0.0) {
+      float lobeAmt = smoothstep(0.04, 0.52, uReveal) * (1.0 - smoothstep(0.92, 1.24, uReveal));
+      float spread = uReveal * 1.18 + lobes * lobeAmt;
+      revealAlpha = 1.0 - smoothstep(spread - 0.14, spread + 0.025, r);
+      rimSheen = smoothstep(spread - 0.12, spread - 0.015, r)
+               * (1.0 - smoothstep(spread - 0.015, spread + 0.03, r))
+               * (1.0 - smoothstep(0.72, 1.02, uReveal));
+    } else {
+      // Outgoing paint separates outward from the center as the new splatter slams over it
+      float hole = uReveal * 0.92 + lobes * 0.75 * smoothstep(0.05, 0.6, uReveal);
+      revealAlpha = smoothstep(hole - 0.08, hole + 0.14, r);
+    }
+    if (revealAlpha < 0.008) {
+      oColor = vec4(0.0);
+      return;
+    }
   }
 
   vec2 dx = dFdx(texUv);
@@ -147,15 +193,17 @@ void main() {
   rgb = mix(vec3(grey), rgb, uSat);
   rgb *= uBright;
   rgb = (rgb - 0.5) * uContrast + 0.5;
+  // Brief glossy specular rim along the whipping acrylic edge
+  rgb += vec3(rimSheen * 0.28);
   rgb = clamp(rgb, 0.0, 1.0);
 
   vec2 edge = smoothstep(0.01, 0.07, texUv) * (1.0 - smoothstep(0.93, 0.99, texUv));
-  alpha *= edge.x * edge.y * uOpacity;
+  alpha *= edge.x * edge.y * uOpacity * revealAlpha;
 
   oColor = vec4(rgb * alpha, alpha);
 }`;
 
-const SWITCH_DURATION_SEC = 0.64;
+const SWITCH_DURATION_SEC = 0.68;
 
 export function HeroBurst({
   activeIndex,
@@ -218,11 +266,12 @@ export function HeroBurst({
 
     let rafId = 0;
     let prevMs = performance.now();
+    let tickFn: ((nowMs: number) => void) | null = null;
 
     const wakeLoop = () => {
-      if (disposed || rafId !== 0) return;
+      if (disposed || rafId !== 0 || !tickFn) return;
       prevMs = performance.now();
-      rafId = window.requestAnimationFrame(tick);
+      rafId = window.requestAnimationFrame(tickFn);
     };
 
     try {
@@ -283,43 +332,132 @@ export function HeroBurst({
     let splashW = 1;
     let splashH = 1;
 
-    // Dual-splatter wet splash switching state (strictly zero cursor tracking)
+    // Dual-splatter wet paint impact state (strictly zero cursor tracking)
     let curIdx = activeIndexRef.current;
     let outIdx: number | null = null;
     let transT = 1;
     let transDir = 1;
+    let splashSeed = 1.7;
     let popScale = 1;
     let popRotate = 0;
     let arrivalBurst = 0;
     let droplets: SplashDroplet[] = [];
+    let crowns: ImpactCrown[] = [];
 
-    const spawnLiquidSplash = (flavourIdx: number, count: number, powerScale: number, dirBias: number) => {
+    const spawnAuthenticSplatter = (
+      flavourIdx: number,
+      jetCount: number,
+      fleckCount: number,
+      powerScale: number,
+      dirBias: number
+    ) => {
       const f = PAINT_FLAVOURS[flavourIdx];
       if (!f) return;
-      const palette = [f.tubeAccentHex, f.paintGrad[0], f.paintGrad[1], f.tubeBodyHex, f.paintGrad[2]];
+
+      const palette = [
+        f.paintGrad[0],
+        f.tubeBodyHex,
+        f.paintGrad[1],
+        f.tubeAccentHex,
+        f.paintGrad[2],
+      ];
       const minDim = Math.min(logicalW, logicalH);
-      const speedBase = minDim * 0.62 * powerScale;
       const cx = splashW * 0.5;
       const cy = splashH * 0.5;
+      const scaleNorm = Math.max(0.7, minDim / 520);
 
-      for (let i = 0; i < count; i++) {
-        // Cluster slightly more forcefully with directional spray energy
-        const baseAngle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.34 + dirBias * 0.18;
-        const speed = speedBase * (0.45 + Math.random() * 0.85);
-        const startDist = minDim * (0.04 + Math.random() * 0.08);
-        const r = (2.2 + Math.random() * 6.4) * Math.max(0.7, minDim / 520);
+      // Brief organic crown ring right at the impact center
+      const lobeCount = 18;
+      const lobes: number[] = [];
+      for (let i = 0; i < lobeCount; i++) {
+        lobes.push(0.68 + Math.random() * 0.64);
+      }
+      crowns.push({
+        age: 0,
+        life: 0.34,
+        maxRadius: minDim * 0.36 * (0.9 + powerScale * 0.2),
+        colorPrimary: f.paintGrad[0],
+        colorHighlight: f.tubeAccentHex,
+        seed: Math.random() * Math.PI * 2,
+        lobes,
+      });
 
+      // 1. Asymmetric dominant splash jets (each launches a fat head blob + trailing satellite drops)
+      const baseSpin = Math.random() * Math.PI * 2;
+      for (let j = 0; j < jetCount; j++) {
+        const jetAngle =
+          baseSpin + (j / jetCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.62 + dirBias * 0.2;
+        const jetPower = (0.72 + Math.random() * 0.72) * powerScale;
+        const jetSpeed = minDim * 0.88 * jetPower;
+        const headRadius = (4.5 + Math.random() * 5.8) * scaleNorm;
+        const color = palette[j % palette.length];
+        const startDist = minDim * (0.03 + Math.random() * 0.06);
+
+        // Leading heavy blob
         droplets.push({
-          x: cx + Math.cos(baseAngle) * startDist,
-          y: cy + Math.sin(baseAngle) * startDist,
-          vx: Math.cos(baseAngle) * speed,
-          vy: Math.sin(baseAngle) * speed,
-          radius: r,
-          color: palette[i % palette.length],
+          x: cx + Math.cos(jetAngle) * startDist,
+          y: cy + Math.sin(jetAngle) * startDist,
+          vx: Math.cos(jetAngle) * jetSpeed,
+          vy: Math.sin(jetAngle) * jetSpeed,
+          radius: headRadius,
+          color,
+          highlightColor: f.tubeAccentHex,
           age: 0,
-          life: 0.42 + Math.random() * 0.34,
-          stretch: 1.5 + Math.random() * 2.4,
-          tailWeight: 0.55 + Math.random() * 0.75,
+          life: 0.58 + Math.random() * 0.32,
+          stretch: 2.0 + Math.random() * 2.2,
+          tailWeight: 0.85 + Math.random() * 0.55,
+          gravity: 115 * scaleNorm,
+          dragRate: 5.1 + Math.random() * 1.4,
+          kind: 'blob',
+          stickAge: null,
+        });
+
+        // 2–3 trailing satellite droplets inside the same splash arm
+        const trailCount = 2 + (j % 2);
+        for (let k = 1; k <= trailCount; k++) {
+          const jitterAngle = jetAngle + (Math.random() - 0.5) * 0.14;
+          const speedRatio = 0.74 - k * 0.16 + Math.random() * 0.08;
+          droplets.push({
+            x: cx + Math.cos(jitterAngle) * (startDist * 0.65),
+            y: cy + Math.sin(jitterAngle) * (startDist * 0.65),
+            vx: Math.cos(jitterAngle) * jetSpeed * speedRatio,
+            vy: Math.sin(jitterAngle) * jetSpeed * speedRatio,
+            radius: headRadius * (0.62 - k * 0.12),
+            color: palette[(j + k) % palette.length],
+            highlightColor: '#ffffff',
+            age: 0,
+            life: 0.46 + Math.random() * 0.34,
+            stretch: 1.5 + Math.random() * 1.8,
+            tailWeight: 0.6 + Math.random() * 0.45,
+            gravity: 90 * scaleNorm,
+            dragRate: 5.8 + Math.random() * 1.6,
+            kind: 'blob',
+            stickAge: null,
+          });
+        }
+      }
+
+      // 2. Fine peppered spray flecks flung outward across the paper
+      for (let i = 0; i < fleckCount; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const speed = minDim * (0.58 + Math.random() * 0.92) * powerScale;
+        const startDist = minDim * (0.05 + Math.random() * 0.12);
+        droplets.push({
+          x: cx + Math.cos(ang) * startDist,
+          y: cy + Math.sin(ang) * startDist,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed,
+          radius: (1.3 + Math.random() * 2.8) * scaleNorm,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          highlightColor: f.tubeAccentHex,
+          age: 0,
+          life: 0.38 + Math.random() * 0.36,
+          stretch: 1.2 + Math.random() * 2.2,
+          tailWeight: 0.35 + Math.random() * 0.4,
+          gravity: 135 * scaleNorm,
+          dragRate: 6.2 + Math.random() * 2.2,
+          kind: 'fleck',
+          stickAge: null,
         });
       }
     };
@@ -328,29 +466,27 @@ export function HeroBurst({
       if (!rippleEngine) return;
       const cx = logicalW * 0.5;
       const cy = logicalH * 0.5;
-      const offsetRad = Math.min(logicalW, logicalH) * 0.1;
+      const offsetRad = Math.min(logicalW, logicalH) * 0.12;
 
-      // Center impact shockwave
       rippleEngine.spawn(cx, cy, nowMs, {
-        strength: 1.15 * intensity,
-        lifeMs: 820,
-        growSec: 0.24,
+        strength: 1.22 * intensity,
+        lifeMs: 860,
+        growSec: 0.22,
         fadeSec: 0.22,
-        startDiam: 38,
-        endDiam: 540,
+        startDiam: 32,
+        endDiam: 580,
       });
 
-      // Five asymmetric outer splash lobes
-      for (let i = 0; i < 5; i++) {
-        const ang = (i / 5) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-        const dist = offsetRad * (0.7 + Math.random() * 0.75);
-        rippleEngine.spawn(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, nowMs + i * 18, {
-          strength: (0.68 + Math.random() * 0.26) * intensity,
-          lifeMs: 740,
-          growSec: 0.28,
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+        const dist = offsetRad * (0.65 + Math.random() * 0.85);
+        rippleEngine.spawn(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, nowMs + i * 16, {
+          strength: (0.68 + Math.random() * 0.32) * intensity,
+          lifeMs: 760,
+          growSec: 0.26,
           fadeSec: 0.24,
-          startDiam: 26,
-          endDiam: 340,
+          startDiam: 24,
+          endDiam: 360,
         });
       }
     };
@@ -364,8 +500,8 @@ export function HeroBurst({
       glCanvas.height = Math.round(logicalH * dpr);
       rippleEngine?.resize(logicalW, logicalH);
 
-      splashW = Math.max(1, splashCanvas.clientWidth || Math.round(logicalW * 1.32));
-      splashH = Math.max(1, splashCanvas.clientHeight || Math.round(logicalH * 1.32));
+      splashW = Math.max(1, splashCanvas.clientWidth || Math.round(logicalW * 1.52));
+      splashH = Math.max(1, splashCanvas.clientHeight || Math.round(logicalH * 1.52));
       splashCanvas.width = Math.round(splashW * dpr);
       splashCanvas.height = Math.round(splashH * dpr);
       if (splashCtx) {
@@ -384,6 +520,7 @@ export function HeroBurst({
         popRotate = 0;
         arrivalBurst = 0;
         droplets = [];
+        crowns = [];
         rippleEngine?.clear();
         wakeLoop();
         return;
@@ -394,27 +531,27 @@ export function HeroBurst({
         curIdx = nextIdx;
         transT = 0;
         transDir = dir || 1;
-        popScale = 1.12;
-        popRotate = transDir * 0.08;
-        if (droplets.length > 36) droplets = droplets.slice(-36);
-        spawnSplashRipples(performance.now(), 1);
-        spawnLiquidSplash(nextIdx, 28, 1.0, transDir);
+        splashSeed = nextIdx * 1.93 + Math.random() * 3.14;
+        popScale = 1.1;
+        popRotate = transDir * 0.065;
+        if (droplets.length > 48) droplets = droplets.slice(-48);
+        if (crowns.length > 2) crowns = crowns.slice(-2);
+        spawnSplashRipples(performance.now(), 1.0);
+        spawnAuthenticSplatter(nextIdx, 8, 24, 1.02, transDir);
         wakeLoop();
       }
     };
 
     onPulseRef.current = () => {
       if (reducedMotionRef.current) return;
-      popScale = 1.16;
-      popRotate = 0.06;
+      splashSeed = curIdx * 2.1 + Math.random() * 4.0;
+      popScale = 1.14;
+      popRotate = 0.05;
       arrivalBurst = 1;
-      spawnSplashRipples(performance.now(), 0.78);
-      spawnLiquidSplash(curIdx, 20, 0.8, 0);
+      spawnSplashRipples(performance.now(), 0.85);
+      spawnAuthenticSplatter(curIdx, 6, 18, 0.86, 0);
       wakeLoop();
     };
-
-    window.addEventListener('resize', resize);
-    resize();
 
     const drawSplatterPass = (
       flavourIdx: number,
@@ -422,7 +559,9 @@ export function HeroBurst({
       extraRot: number,
       opacity: number,
       rippleAmount: number,
-      radialBurstPx: number
+      radialBurstPx: number,
+      reveal: number,
+      revealMode: number
     ) => {
       if (opacity <= 0.005 || !splatProg || !vaoSplat || !rippleEngine) return;
       const f = PAINT_FLAVOURS[flavourIdx];
@@ -450,6 +589,9 @@ export function HeroBurst({
       gl.uniform1f(splatProg.uniform('uAmount'), rippleAmount);
       gl.uniform1f(splatProg.uniform('uRadialBurst'), radialBurstPx);
       gl.uniform1f(splatProg.uniform('uOpacity'), opacity);
+      gl.uniform1f(splatProg.uniform('uReveal'), reveal);
+      gl.uniform1f(splatProg.uniform('uRevealMode'), revealMode);
+      gl.uniform1f(splatProg.uniform('uSeed'), splashSeed);
       gl.uniform1f(splatProg.uniform('uHueRad'), filt.hueRad);
       gl.uniform1f(splatProg.uniform('uSat'), filt.sat);
       gl.uniform1f(splatProg.uniform('uBright'), filt.bright);
@@ -458,63 +600,127 @@ export function HeroBurst({
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
 
-    const drawDroplets2D = (dt: number) => {
+    const drawSplashOverlay2D = (dt: number) => {
       if (!splashCtx) return;
       splashCtx.clearRect(0, 0, splashW, splashH);
-      if (droplets.length === 0) return;
+      if (crowns.length === 0 && droplets.length === 0) return;
 
-      const drag = Math.exp(-5.4 * dt);
+      const cx = splashW * 0.5;
+      const cy = splashH * 0.5;
+
+      // 1. Expanding wet-paint impact crown rings
+      let crownWrite = 0;
+      for (let i = 0; i < crowns.length; i++) {
+        const cr = crowns[i];
+        cr.age += dt;
+        if (cr.age >= cr.life) continue;
+        const p = cr.age / cr.life;
+        const ease = 1 - Math.pow(1 - p, 3);
+        const rad = 18 + (cr.maxRadius - 18) * ease;
+        const alpha = (1 - smoothstep(0.15, 1.0, p)) * 0.34;
+        const lineW = Math.max(1.2, (1 - p) * 10);
+
+        splashCtx.save();
+        splashCtx.translate(cx, cy);
+        splashCtx.rotate(cr.seed);
+        splashCtx.globalAlpha = alpha;
+        splashCtx.beginPath();
+
+        const n = cr.lobes.length;
+        for (let k = 0; k <= n; k++) {
+          const ang = (k / n) * Math.PI * 2;
+          const amp = cr.lobes[k % n];
+          const r = rad * (0.72 + amp * 0.42);
+          const x = Math.cos(ang) * r;
+          const y = Math.sin(ang) * r;
+          if (k === 0) splashCtx.moveTo(x, y);
+          else {
+            const prevAng = ((k - 0.5) / n) * Math.PI * 2;
+            const prevAmp = (cr.lobes[(k - 1) % n] + amp) * 0.5;
+            const pr = rad * (0.72 + prevAmp * 0.48);
+            splashCtx.quadraticCurveTo(Math.cos(prevAng) * pr, Math.sin(prevAng) * pr, x, y);
+          }
+        }
+
+        splashCtx.closePath();
+        splashCtx.strokeStyle = cr.colorPrimary;
+        splashCtx.lineWidth = lineW;
+        splashCtx.stroke();
+
+        splashCtx.strokeStyle = cr.colorHighlight;
+        splashCtx.lineWidth = Math.max(0.8, lineW * 0.38);
+        splashCtx.stroke();
+        splashCtx.restore();
+
+        crowns[crownWrite++] = cr;
+      }
+      crowns.length = crownWrite;
+
+      // 2. Asymmetric acrylic splash droplets, whip streaks, and fine flecks
       let writeIdx = 0;
-
       for (let i = 0; i < droplets.length; i++) {
         const d = droplets[i];
         d.age += dt;
         if (d.age >= d.life) continue;
 
-        d.vx *= drag;
-        d.vy *= drag;
-        d.x += d.vx * dt;
-        d.y += d.vy * dt;
+        let speed = Math.hypot(d.vx, d.vy);
+        if (d.stickAge === null) {
+          const drag = Math.exp(-d.dragRate * dt);
+          d.vx *= drag;
+          d.vy = d.vy * drag + d.gravity * dt;
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          speed = Math.hypot(d.vx, d.vy);
+          // Once a heavy blob loses momentum it lands softly on the paper before fading
+          if (d.kind === 'blob' && speed < 34 && d.age > 0.14) {
+            d.stickAge = d.age;
+          }
+        }
 
         const lifeRatio = d.age / d.life;
-        const alpha = (1 - smoothstep(0.45, 1.0, lifeRatio)) * 0.92;
+        const fadeStart = d.kind === 'blob' ? 0.56 : 0.4;
+        const alpha = (1 - smoothstep(fadeStart, 1.0, lifeRatio)) * (d.kind === 'blob' ? 0.94 : 0.85);
         if (alpha <= 0.01) continue;
 
-        const speed = Math.hypot(d.vx, d.vy);
+        const isStuck = d.stickAge !== null;
         const ang = Math.atan2(d.vy, d.vx);
-        const stretchFactor = 1 + Math.min(d.stretch, speed * 0.0065) * (1 - lifeRatio * 0.7);
+        const stretchFactor = isStuck
+          ? 1.06
+          : 1 + Math.min(d.stretch, speed * 0.0072) * (1 - lifeRatio * 0.72);
         const rx = d.radius * stretchFactor;
-        const ry = Math.max(1.2, d.radius * (1 - 0.22 * lifeRatio));
+        const ry = Math.max(1.0, d.radius * (isStuck ? 0.98 : 1 - 0.16 * lifeRatio));
 
         splashCtx.save();
         splashCtx.translate(d.x, d.y);
         splashCtx.rotate(ang);
         splashCtx.globalAlpha = alpha;
 
-        // Tapered wet splash streak behind flying droplet
-        if (speed > 45 && lifeRatio < 0.72) {
-          const tailLen = Math.min(48, speed * 0.068 * d.tailWeight);
+        // Tapered wet whip-streak tail behind flying splash blobs
+        if (!isStuck && speed > 55 && lifeRatio < 0.68) {
+          const tailLen = Math.min(54, speed * 0.074 * d.tailWeight);
           splashCtx.beginPath();
           splashCtx.moveTo(-tailLen, 0);
-          splashCtx.quadraticCurveTo(-tailLen * 0.3, -ry * 0.85, 0, -ry * 0.75);
-          splashCtx.lineTo(0, ry * 0.75);
-          splashCtx.quadraticCurveTo(-tailLen * 0.3, ry * 0.85, -tailLen, 0);
+          splashCtx.quadraticCurveTo(-tailLen * 0.28, -ry * 0.9, 0, -ry * 0.72);
+          splashCtx.lineTo(0, ry * 0.72);
+          splashCtx.quadraticCurveTo(-tailLen * 0.28, ry * 0.9, -tailLen, 0);
           splashCtx.closePath();
           splashCtx.fillStyle = d.color;
           splashCtx.fill();
         }
 
-        // Main glossy paint droplet
+        // Main glossy wet paint bead
         splashCtx.beginPath();
         splashCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
         splashCtx.fillStyle = d.color;
         splashCtx.fill();
 
-        // Tiny specular highlight dot
-        splashCtx.beginPath();
-        splashCtx.ellipse(rx * 0.24, -ry * 0.28, rx * 0.28, ry * 0.24, 0, 0, Math.PI * 2);
-        splashCtx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-        splashCtx.fill();
+        // Crisp specular highlight catchlight
+        if (d.radius >= 2.2) {
+          splashCtx.beginPath();
+          splashCtx.ellipse(rx * 0.22, -ry * 0.26, rx * 0.26, ry * 0.22, 0, 0, Math.PI * 2);
+          splashCtx.fillStyle = 'rgba(255, 255, 255, 0.56)';
+          splashCtx.fill();
+        }
 
         splashCtx.restore();
         droplets[writeIdx++] = d;
@@ -536,6 +742,7 @@ export function HeroBurst({
         popRotate = 0;
         arrivalBurst = 0;
         droplets = [];
+        crowns = [];
         rippleEngine.clear();
       } else {
         if (transT < 1) {
@@ -545,12 +752,12 @@ export function HeroBurst({
         const springDamp = 1 - Math.exp(-10.5 * dt);
         popScale += (1 - popScale) * springDamp;
         popRotate += (0 - popRotate) * springDamp;
-        arrivalBurst *= Math.exp(-7.5 * dt);
+        arrivalBurst *= Math.exp(-7.2 * dt);
         if (arrivalBurst < 0.004) arrivalBurst = 0;
       }
 
       const activeRipples = rippleEngine.updateFbo(nowMs);
-      drawDroplets2D(dt);
+      drawSplashOverlay2D(dt);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, glCanvas.width, glCanvas.height);
@@ -565,35 +772,44 @@ export function HeroBurst({
 
       if (transT < 1 && outIdx !== null) {
         const easeOutCubic = 1 - Math.pow(1 - transT, 3);
-        const splashPop = splashOvershoot(Math.min(1, transT * 1.18));
-        const outOpacity = 1 - smoothstep(0.0, 0.44, transT);
-        const inOpacity = smoothstep(0.04, 0.54, transT);
-        const waveAmp = (1 - easeOutCubic) * 46 * scaleFactor;
-        const burstPx = (1 - easeOutCubic) * 28 * scaleFactor;
+        const revealProgress = 1 - Math.pow(1 - Math.min(1, transT * 1.15), 2.6);
+        const splashPop = splashOvershoot(Math.min(1, transT * 1.16));
+        const outOpacity = 1 - smoothstep(0.08, 0.56, transT);
+        const inOpacity = smoothstep(0.0, 0.14, transT);
+        const waveAmp = (1 - easeOutCubic) * 52 * scaleFactor;
+        const burstPx = (1 - easeOutCubic) * 34 * scaleFactor;
 
-        // Outgoing splatter gets splashed outward and dissolves quickly
+        // Outgoing splatter separates outward and gets washed away by the impact
         drawSplatterPass(
           outIdx,
-          baseScale * (1 + 0.24 * easeOutCubic),
-          -transDir * 0.16 * easeOutCubic,
+          baseScale * (1 + 0.2 * easeOutCubic),
+          -transDir * 0.12 * easeOutCubic,
           outOpacity,
-          waveAmp * 0.85,
-          -burstPx * 0.9
+          waveAmp * 0.78,
+          -burstPx * 1.05,
+          clamp01(transT * 1.3),
+          -1
         );
 
-        // Incoming splatter slams in with elastic splash overshoot & liquid radial dispersion
+        // Incoming splatter erupts organically from the center along jagged splatter arms
         drawSplatterPass(
           curIdx,
-          baseScale * (0.28 + 0.72 * splashPop),
-          popRotate + transDir * 0.26 * (1 - easeOutCubic),
+          baseScale * (0.44 + 0.56 * splashPop),
+          popRotate + transDir * 0.2 * (1 - easeOutCubic),
           inOpacity,
           waveAmp,
-          burstPx
+          burstPx,
+          revealProgress * 1.15,
+          1
         );
+      } else if (arrivalBurst > 0.005) {
+        // Welcome arrival splash pulse when landing from the Hero cover
+        const pulseReveal = 1.15 - arrivalBurst * 0.82;
+        const idleWave = arrivalBurst * 36 * scaleFactor;
+        const idleBurst = arrivalBurst * 26 * scaleFactor;
+        drawSplatterPass(curIdx, baseScale, popRotate, 1, idleWave, idleBurst, pulseReveal, 1);
       } else {
-        const idleWave = arrivalBurst * 30 * scaleFactor;
-        const idleBurst = arrivalBurst * 22 * scaleFactor;
-        drawSplatterPass(curIdx, baseScale, popRotate, 1, idleWave, idleBurst);
+        drawSplatterPass(curIdx, baseScale, popRotate, 1, 0, 0, 1, 0);
       }
 
       gl.disable(gl.BLEND);
@@ -604,17 +820,22 @@ export function HeroBurst({
         settlingPop ||
         arrivalBurst > 0.005 ||
         activeRipples > 0 ||
-        droplets.length > 0;
+        droplets.length > 0 ||
+        crowns.length > 0;
 
       if (keepGoing) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
+    tickFn = tick;
+    window.addEventListener('resize', resize);
+    resize();
     wakeLoop();
 
     return () => {
       disposed = true;
+      tickFn = null;
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
 

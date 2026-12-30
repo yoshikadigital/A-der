@@ -116,22 +116,22 @@ export default function App() {
       const heroHeight = Math.max(1, heroEl.getBoundingClientRect().height);
       const menuTop = menuEl.getBoundingClientRect().top;
 
-      // 0 at top of hero, 1 once hero finishes scrolling off
-      const exitT = Math.min(1, Math.max(0, window.scrollY / Math.max(1, heroHeight * 0.92)));
-      // 0 before menu enters viewport, 1 once menu reaches ~12% from viewport top
-      const rawEnter = (vh - menuTop) / Math.max(1, vh * 0.88);
+      // 0 at top of hero, 1 once hero finishes receding behind the paint desk
+      const exitT = Math.min(1, Math.max(0, window.scrollY / Math.max(1, heroHeight * 0.96)));
+      // 0 before menu enters viewport, 1 once menu settles at viewport top
+      const rawEnter = (vh - menuTop) / Math.max(1, vh * 0.92);
       const enterT = Math.min(1, Math.max(0, rawEnter));
-      // Smoothstep easing for tactile bloom
+      // Smoothstep easing for velvety entrance bloom
       const smoothEnter = enterT * enterT * (3 - 2 * enterT);
 
       heroEl.style.setProperty('--hero-exit', exitT.toFixed(4));
       menuEl.style.setProperty('--stage-enter', smoothEnter.toFixed(4));
 
-      // Trigger one crisp welcome splash as the splatter desk lands in view
-      if (enterT >= 0.78 && window.scrollY > 40 && !arrivalSplashedRef.current) {
+      // Trigger one crisp welcome splatter hit as the desk settles into view
+      if (enterT >= 0.72 && window.scrollY > 60 && !arrivalSplashedRef.current) {
         arrivalSplashedRef.current = true;
         setPulseNonce((n) => n + 1);
-      } else if (enterT <= 0.22 && window.scrollY <= 30) {
+      } else if (enterT <= 0.18 && window.scrollY <= 30) {
         arrivalSplashedRef.current = false;
       }
     };
@@ -559,27 +559,31 @@ export default function App() {
     <>
       <IconSprite />
 
-      {/* Illustrated Studio Hero */}
-      <HeroCover
-        sectionRef={heroCoverRef}
-        flavour={flavour}
-        activeIndex={activeIndex}
-        totalFlavours={PAINT_FLAVOURS.length}
-        onPrevFlavour={() => selectFlavour(activeIndex - 1, -1)}
-        onNextFlavour={() => selectFlavour(activeIndex + 1, 1)}
-        onScrollToPaints={scrollToPaints}
-        onOpenMenu={() => openDrawer({ id: 'menu' })}
-      />
+      <div className="studio-scroll-flow">
+        {/* Illustrated Studio Hero */}
+        <HeroCover
+          sectionRef={heroCoverRef}
+          flavour={flavour}
+          activeIndex={activeIndex}
+          totalFlavours={PAINT_FLAVOURS.length}
+          onPrevFlavour={() => selectFlavour(activeIndex - 1, -1)}
+          onNextFlavour={() => selectFlavour(activeIndex + 1, 1)}
+          onScrollToPaints={scrollToPaints}
+          onOpenMenu={() => openDrawer({ id: 'menu' })}
+        />
 
-      {/* Open Studio Paint Menu (Zero Side Boxes, Bottom-Left Horizontal Cut-Out Tubes) */}
-      <div
-        id="paint-menu"
-        ref={paintMenuRef}
-        className="shop-shell"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-      >
-        <header className="hero-header">
+        {/* Open Studio Paint Menu (Seamless Feathered Blend Over Hero) */}
+        <div
+          id="paint-menu"
+          ref={paintMenuRef}
+          className="shop-shell"
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+        >
+          <div className="shop-shell-feather" aria-hidden="true">
+            <div className="shop-shell-feather-band" />
+          </div>
+          <header className="hero-header">
           <button
             type="button"
             className="brand-mark"
@@ -889,6 +893,7 @@ export default function App() {
             )}
           </div>
         </footer>
+        </div>
       </div>
 
       {/* Add-to-box / Order Saved Toast */}
