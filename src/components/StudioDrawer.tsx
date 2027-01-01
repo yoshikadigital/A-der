@@ -16,6 +16,7 @@ import { useAuth, type SavedOrder } from '../context/AuthContext';
 import { AlderWordmark } from './AlderWordmark';
 import { PaintTube } from './PaintTube';
 import { CompleteStamp, Icon } from './StudioIcons';
+import type { CustomPaintTubeItem } from '../hooks/useCustomPaints';
 
 export type DrawerSheet =
   | { id: 'menu' }
@@ -63,6 +64,10 @@ interface StudioDrawerProps {
   onSaveDeliveryToast: () => void;
   onOrderSavedToast: (orderNumber: string) => void;
   onClearFresh: () => void;
+  customTubes?: CustomPaintTubeItem[];
+  onUpdateCustomQty?: (id: string, delta: number) => void;
+  onRemoveCustomTube?: (id: string) => void;
+  onScrollToSection?: (sectionId: string) => void;
 }
 
 function getSheetMeta(sheet: DrawerSheet | null): { title: string; step?: string } {
@@ -130,6 +135,10 @@ export function StudioDrawer(props: StudioDrawerProps) {
     onSaveDeliveryToast,
     onOrderSavedToast,
     onClearFresh,
+    customTubes = [],
+    onUpdateCustomQty,
+    onRemoveCustomTube,
+    onScrollToSection,
   } = props;
 
   const {
@@ -380,6 +389,14 @@ export function StudioDrawer(props: StudioDrawerProps) {
           <div className="flex flex-col divide-y divide-[#3a1e1e]/12">
             {[
               { label: 'Paints', sub: `Browse all ${PAINT_FLAVOURS.length} vintage-tubed pigments`, action: () => onPush({ id: 'flavours' }) },
+              {
+                label: 'Custom Paint Maker',
+                sub: 'Mix your own bespoke 60 ml tube',
+                action: () => {
+                  onClose();
+                  onScrollToSection?.('custom-paint-maker');
+                },
+              },
               { label: 'Our story', sub: 'Two flatmates & one Long Acre mill', action: () => onPush({ id: 'story' }) },
               { label: 'Delivery', sub: 'Morning van & evening courier', action: () => onPush({ id: 'delivery', fromNav: true }) },
               { label: 'My box', sub: `${filledCount} of ${boxState.size} tubes packed`, action: () => onPush({ id: 'box' }) },
@@ -894,6 +911,60 @@ export function StudioDrawer(props: StudioDrawerProps) {
                 );
               })}
             </div>
+
+            {customTubes.length > 0 && (
+              <div className="rounded-2xl border border-[#3a1e1e]/15 bg-[#f7f1e3] p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono-code text-[10.5px] font-bold uppercase tracking-wider text-[#3a1e1e]/68">
+                    Custom Studio Mixes ({customTubes.reduce((s, c) => s + c.qty, 0)})
+                  </span>
+                  <span className="text-[10.5px] text-[#3a1e1e]/55">Saved in browser</span>
+                </div>
+                <div className="divide-y divide-[#3a1e1e]/10">
+                  {customTubes.map((ct) => (
+                    <div key={ct.id} className="flex items-center gap-3 py-2">
+                      <span
+                        className="w-8 h-8 rounded-lg shrink-0 border border-black/20"
+                        style={{ backgroundColor: ct.hex }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-bold">{ct.customName}</div>
+                        <div className="font-mono-code text-[10.5px] text-[#3a1e1e]/65 tabular-nums">
+                          {ct.hex.toUpperCase()} · {ct.finish} · {formatGBP(ct.pricePence)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onUpdateCustomQty?.(ct.id, -1)}
+                          aria-label={`Remove one ${ct.customName}`}
+                          className="w-6 h-6 rounded-full border border-[#3a1e1e]/25 flex items-center justify-center text-xs font-bold"
+                        >
+                          −
+                        </button>
+                        <span className="font-mono-code text-xs tabular-nums w-4 text-center">{ct.qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateCustomQty?.(ct.id, 1)}
+                          aria-label={`Add one ${ct.customName}`}
+                          className="w-6 h-6 rounded-full border border-[#3a1e1e]/25 flex items-center justify-center text-xs font-bold"
+                        >
+                          +
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveCustomTube?.(ct.id)}
+                          aria-label={`Delete ${ct.customName}`}
+                          className="ml-1 text-[10px] underline text-[#c8204c]"
+                        >
+                          Drop
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center justify-between pt-1 text-xs font-bold">
               <button
